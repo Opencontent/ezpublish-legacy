@@ -16,6 +16,12 @@
  */
 class eZSiteData extends eZPersistentObject
 {
+    /** @var string */
+    public $name;
+
+    /** @var string */
+    public $value;
+
     /**
      * Schema definition
      * @see kernel/classes/ezpersistentobject.php

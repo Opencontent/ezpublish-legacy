@@ -29,6 +29,9 @@
  *
  * @package eZKernel
  */
+// Subclasses (kernel and extensions) often store fields from definition()
+// without declaring them; this keeps that working on PHP 8.2+.
+#[\AllowDynamicProperties]
 class eZPersistentObject
 {
     /**
