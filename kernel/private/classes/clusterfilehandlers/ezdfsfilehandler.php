@@ -1043,7 +1043,7 @@ class eZDFSFileHandler implements eZClusterFileHandlerInterface, ezpDatabaseBase
 
         self::$dbbackend->_delete( $path );
 
-        $this->metaData = null;
+        $this->_metaData = null;
     }
 
     /**
@@ -1217,7 +1217,7 @@ class eZDFSFileHandler implements eZClusterFileHandlerInterface, ezpDatabaseBase
         // @todo Catch an exception
         self::$dbbackend->_rename( $srcPath, $dstPath );
 
-        $this->metaData = null;
+        $this->_metaData = null;
     }
 
     /**
@@ -1233,7 +1233,7 @@ class eZDFSFileHandler implements eZClusterFileHandlerInterface, ezpDatabaseBase
 
         self::$dbbackend->_rename( $srcPath, $dstPath );
 
-        $this->metaData = null;
+        $this->_metaData = null;
     }
 
     /**

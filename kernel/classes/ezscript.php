@@ -421,9 +421,12 @@ class eZScript
         {
             if ( $this->DebugMessage )
                 fputs( STDERR, $this->DebugMessage );
-            fputs( STDERR, eZDebug::printReport( false, $webOutput, true,
-                                                 $this->AllowedDebugLevels, $this->UseDebugAccumulators,
-                                                 $this->UseDebugTimingPoints, $this->UseIncludeFiles ) );
+            $report = eZDebug::printReport( false, $webOutput, true,
+                                            $this->AllowedDebugLevels, $this->UseDebugAccumulators,
+                                            $this->UseDebugTimingPoints, $this->UseIncludeFiles );
+            // printReport() returns null when debug is disabled
+            if ( is_string( $report ) )
+                fputs( STDERR, $report );
         }
 
         eZExecution::cleanup();
