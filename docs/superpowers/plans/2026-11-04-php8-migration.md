@@ -35,6 +35,7 @@
 
 | Data | Cosa | Commit |
 | --- | --- | --- |
+| 2026-11-12 | Task 1: deprecazioni a runtime del kernel. `${uniqid}` nel `{for}`, metadati DFS ricaricati dopo `delete`/`move` (bug anche su 7.4), `fputs(null)` in `ezscript`, `href` null in `eZURI::transformURI()`, `#[\AllowDynamicProperties]` su `eZPersistentObject` (50 classi del kernel con 146 campi non dichiarati, più le estensioni) e campi dichiarati in `eZSiteData`. Nell'ambiente di prova: 0 deprecazioni del kernel | `cc8111fc39`, `fe8906f175`, `5b93eaf7ba` |
 | 2026-11-04 | Messaggi dei nostri commit riscritti in inglese (albero identico) e push di `php8` su GitHub | — |
 | 2026-11-04 | Deprecazioni di firme e return type (27 return type con `#[\ReturnTypeWillChange]`, 15 firme), `count(false)` in ezoe | `1557b602fe` |
 | 2026-11-04 | Quattro errori fatali di PHP 8: `session_module_name('user')`, `implode` invertito in OAuth, `crypt()` senza salt in LDAP, precedenza `.`/`-` nell'export | `31b11a6cd1` |
@@ -69,7 +70,7 @@ Le ha trovate l'avvio reale (`var/log/deprecated.log`).
 - Consumes: niente.
 - Produces: `eZDFSFileHandler::delete()`, `fileMove()` e `move()` resettano `$this->_metaData = null`, così il `__get('metaData')` successivo chiama `loadMetaData()`.
 
-- [ ] **Step 1: Verificare le tre deprecazioni con PHP 8.3**
+- [x] **Step 1: Verificare le tre deprecazioni con PHP 8.3**
 
 Run: `/Applications/MAMP/bin/php/php8.3.30/bin/php -d error_reporting=-1 -l lib/eztemplate/classes/eztemplateforfunction.php`
 Expected: `Deprecated: Using ${var} in strings is deprecated` alla riga 110.
@@ -77,34 +78,39 @@ Expected: `Deprecated: Using ${var} in strings is deprecated` alla riga 110.
 Run: `grep -n 'this->metaData = null' kernel/private/classes/clusterfilehandlers/ezdfsfilehandler.php`
 Expected: tre righe (1046, 1220, 1236). Su PHP 8.2+ creano la proprietà dinamica `metaData`, che poi nasconde `__get`.
 
-- [ ] **Step 2: `eztemplateforfunction.php:110` — `${uniqid}` diventa `{$uniqid}`**
+- [x] **Step 2: `eztemplateforfunction.php:110` — `${uniqid}` diventa `{$uniqid}`**
 
 Le due occorrenze stanno nella stringa `$modifyLoopCounterCode`. Il codice PHP generato deve restare identico.
 
-- [ ] **Step 3: `ezdfsfilehandler.php` — `$this->metaData = null;` diventa `$this->_metaData = null;` nelle tre righe**
+- [x] **Step 3: `ezdfsfilehandler.php` — `$this->metaData = null;` diventa `$this->_metaData = null;` nelle tre righe**
 
 È la stessa correzione di Exponential. Cambia un comportamento anche su 7.4: dopo una cancellazione i metadati vengono ricaricati invece di restare `null` (Review Focus 1).
 
-- [ ] **Step 4: `ezscript.php` — `fputs` solo se il report è una stringa**
+- [x] **Step 4: `ezscript.php` — `fputs` solo se il report è una stringa**
 
 Il valore di `eZDebug::printReport( false, $webOutput, true, … )` va in una variabile e si chiama `fputs( STDERR, $report )` solo se `is_string( $report )`. `printReport` restituisce `null` quando il debug è disattivo.
 
-- [ ] **Step 5: Lint su 7.4 e 8.3**
+- [x] **Step 5: Lint su 7.4 e 8.3**
 
 Run: `for P in /Applications/MAMP/bin/php/php7.4.33/bin/php /Applications/MAMP/bin/php/php8.3.30/bin/php; do for f in lib/eztemplate/classes/eztemplateforfunction.php kernel/private/classes/clusterfilehandlers/ezdfsfilehandler.php kernel/classes/ezscript.php; do $P -d error_reporting=-1 -l $f; done; done`
 Expected: sei righe `No syntax errors detected`, nessun `Deprecated`.
 
-- [ ] **Step 6: Verifica nell'ambiente di prova**
+- [x] **Step 6: Verifica nell'ambiente di prova**
 
 Run: `KERNEL_REF=HEAD docs/superpowers/plans/php8-testenv/setup.sh`, poi `docker exec cmsphp8-app-1 sh -c 'cd /var/www/html && : > var/log/deprecated.log && php bin/php/ezcache.php --clear-all && php bin/php/ezcache.php --clear-all --debug >/dev/null 2>&1; grep -c "kernel/\|lib/" var/log/deprecated.log'`
 Expected: `0`.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add lib/eztemplate/classes/eztemplateforfunction.php kernel/private/classes/clusterfilehandlers/ezdfsfilehandler.php kernel/classes/ezscript.php
 git commit -m "Fix: PHP 8.2 runtime deprecations in template for, DFS and ezscript"
 ```
+
+**Esito (2026-11-12).** Fatto, con tre differenze rispetto ai passi:
+- Il commit va fatto prima dello Step 6, perché `setup.sh` prende il kernel con `git archive` e non vede le modifiche non committate.
+- Lo Step 6 ha trovato altre due fonti di deprecazioni, corrette nello stesso task: `eZURI::transformURI()` con `href` null (`fe8906f175`) e i campi non dichiarati delle sottoclassi di `eZPersistentObject` (`5b93eaf7ba`, stessa scelta di se7enx/Exponential). Le 9.210 righe di `OCClassExtraParameters` (estensione `ocsearchtools`) venivano da queste ultime.
+- I controlli sono in `php8-testenv/runtime-checks.php`: `php docs/superpowers/plans/php8-testenv/runtime-checks.php` dalla radice del kernel, con 7.4 e con 8.3, deve stampare `ALL PASS`.
 
 ## Task 2: Controlli PHP 8 in CI
 
