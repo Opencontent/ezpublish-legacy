@@ -598,6 +598,8 @@ class eZURI
      */
     public static function transformURI( &$href, $ignoreIndexDir = false, $serverURL = null, $htmlEscape = true )
     {
+        // Templates can pass null (e.g. an empty ezurl); treat it as '' like PHP 7 did
+        $href = (string) $href;
         // When using ezroot, immediately stop if the linked element is external
         if ( $ignoreIndexDir )
         {
