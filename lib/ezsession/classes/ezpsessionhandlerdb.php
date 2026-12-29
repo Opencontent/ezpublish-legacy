@@ -48,7 +48,7 @@ class ezpSessionHandlerDB extends ezpSessionHandler
      * Session read handler
      *
      * @param string $sessionId
-     * @return string|false Binary session data
+     * @return string Binary session data, '' when there is none
      */
     public function read( $sessionId )
     {
@@ -56,7 +56,7 @@ class ezpSessionHandlerDB extends ezpSessionHandler
         $db = eZDB::instance();
         if ( !$db->isConnected() )
         {
-            return false;
+            return '';
         }
 
         $escKey = $db->escapeString( $sessionId );
@@ -75,10 +75,8 @@ class ezpSessionHandlerDB extends ezpSessionHandler
 
             return $sessionRes[0]['data'];
         }
-        else
-        {
-            return false;
-        }
+        // No stored session yet: PHP 7.1+ fails session_start() if read() returns false
+        return '';
     }
 
     /**
