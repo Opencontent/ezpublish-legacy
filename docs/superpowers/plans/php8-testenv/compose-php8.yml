@@ -11,6 +11,9 @@ services:
     environment:
       RUN_INSTALLER: 'false'
       php.ini_display_errors: 'Off'
+      # The test stack answers on plain http: secure cookies would never come back
+      EZINI_site__Session__CookieSecure: 'false'
+      EZINI_site__UserFormToken__CookieSecure: '0'
     volumes:
       - __HTML__:/var/www/html
 volumes:

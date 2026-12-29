@@ -35,6 +35,7 @@
 
 | Data | Cosa | Commit |
 | --- | --- | --- |
+| 2026-12-29 | Task 3: test d'uso su PHP 8.3 (login e logout, 18 nodi di 17 classi, modifica e pubblicazione di una notizia con testo ricco, ricerca, API, cron, sessioni su DB). Corretti due errori del kernel: sessioni su DB che non partivano mai (`read()` restituiva `false`, rotto anche su 7.4; il login andava in ricorsione infinita) e `eZContentClass::dataMap()` | `cdac240b57`, `a64e2c44fd` |
 | 2026-12-29 | Task 2: workflow `php-compat` (lint con PHP 7.4 e 8.3 su tutti i file PHP fuori dai test; PHPStan livello 0 con regole PHP 8.2 e baseline di 233 errori) | `576637965a` |
 | 2026-11-12 | Task 1: deprecazioni a runtime del kernel. `${uniqid}` nel `{for}`, metadati DFS ricaricati dopo `delete`/`move` (bug anche su 7.4), `fputs(null)` in `ezscript`, `href` null in `eZURI::transformURI()`, `#[\AllowDynamicProperties]` su `eZPersistentObject` (50 classi del kernel con 146 campi non dichiarati, più le estensioni) e campi dichiarati in `eZSiteData`. Nell'ambiente di prova: 0 deprecazioni del kernel | `cc8111fc39`, `fe8906f175`, `5b93eaf7ba` |
 | 2026-11-04 | Messaggi dei nostri commit riscritti in inglese (albero identico) e push di `php8` su GitHub | — |
@@ -164,14 +165,14 @@ Il lint non vede gli errori a runtime. Si usa il CMS come farebbe una redazione 
 - Modify: questo piano, sezione Fatto e un nuovo task per ogni errore trovato.
 
 **Interfaces:**
-- Consumes: l'ambiente `php8-testenv/` (Task 1, Step 6), con utente `admin` / `changethispassword`.
+- Consumes: l'ambiente `php8-testenv/` (Task 1, Step 6), con utente `admin` / `Php8-Test-2026!` (al primo accesso `ezmbpaex` imponeva di cambiare `changethispassword`, che ora rifiuta perché presente in un database di password violate).
 - Produces: l'elenco degli errori a runtime, ciascuno con file e riga.
 
-- [ ] **Step 1: Azzerare i log**
+- [x] **Step 1: Azzerare i log**
 
 Run: `docker exec cmsphp8-app-1 sh -c 'cd /var/www/html/var/log && for f in *.log; do : > $f; done'`
 
-- [ ] **Step 2: Percorsi da provare, in ordine**
+- [x] **Step 2: Percorsi da provare, in ordine**
 
 1. Login al backend (`/backend/user/login`), poi logout.
 2. Navigazione nell'albero dei contenuti e apertura di 5 nodi di classi diverse.
@@ -181,10 +182,19 @@ Run: `docker exec cmsphp8-app-1 sh -c 'cd /var/www/html/var/log && for f in *.lo
 6. Cron: `docker exec cmsphp8-app-1 php runcronjobs.php -s backend`.
 7. Con `EZINI_site__Session__Handler=ezpSessionHandlerDB` riavviare l'app e ripetere il punto 1 (Review Focus 4).
 
-- [ ] **Step 3: Raccogliere gli errori**
+- [x] **Step 3: Raccogliere gli errori**
 
 Run: `docker exec cmsphp8-app-1 sh -c 'cd /var/www/html/var/log && cat error.log warning.log deprecated.log' | grep -E 'PHP: E_|Fatal|Uncaught' | sort | uniq -c | sort -rn`, più `docker logs cmsphp8-app-1 2>&1 | grep 'PHP message'`.
 Expected: nessun `Fatal` o `Uncaught`. Ogni riga che riguarda `kernel/` o `lib/` diventa un task in questo piano; quelle sulle estensioni vanno nella sezione Fuori da questo repo.
+
+**Esito (2026-12-29).** Tutti i percorsi funzionano su PHP 8.3. Nel giro finale, su log puliti: nessun `Fatal` o `Uncaught`, nessuna riga del kernel e 403 deprecazioni dalle estensioni (elencate in Fuori da questo repo). Differenze rispetto ai passi:
+- I due errori del kernel sono stati corretti dentro questo task, ciascuno con un controllo che prima falliva, invece di aprire task nuovi. I controlli sono in `php8-testenv/db-checks.php`, da lanciare nel container con `php db-checks.php`.
+  - `ezpSessionHandlerDB::read()` restituiva `false` per una sessione nuova; da PHP 7.1 questo fa fallire `session_start()`, quindi la sessione non partiva mai e `/user/login` esauriva la memoria in `eZUserLoginHandler::checkUser()`. È rotto anche su 7.4 (`cdac240b57`).
+  - `eZContentClass::dataMap()` aggiungeva elementi a un `DataMap` inizializzato a `false` (`a64e2c44fd`).
+- L'ambiente di prova risponde su http, ma il CMS imposta `CookieSecure`: `compose-php8.yml` ora lo disattiva per la sessione e per `UserFormToken`.
+- La pubblicazione da backend passa dal workflow `event_confirmpublish` (`ocgdprtools`), che chiede una conferma con il link `gdpr/confirmpublish/1/...`.
+- Le immagini non vengono ridimensionate perché MinIO risponde 404 anche su file presenti nel volume copiato: è un problema della copia dei volumi dell'ambiente di prova, non di PHP (vedi Ambiente di prova).
+- Il fatale intermittente `count(null)` in `openpa` all'avvio è tra le estensioni.
 
 ## Task 4: Flag di `htmlspecialchars` (dopo la decisione D1)
 
@@ -233,6 +243,8 @@ Ognuna di queste aree ha bisogno di un piano suo, nel repo che la contiene.
 - [ ] `continue` dentro `switch` (oggi equivale a `break`, probabile bug): `ezfind/classes/ezfezpsolrquerybuilder.php:939,1165,1730`, `ezodf/classes/ezooimport.php:660,673,686,714`, `occustomfind/classes/interface/OCCustomSearchableRepositoryAbstract.php:380`
 - [ ] Return type: `openpa` (`OpenPADFSFileHandlerDFSAmazonFilterIterator::accept/current`), `ComposerLockParser\PackagesCollection::offsetSet`
 - [ ] Parametro opzionale prima di uno obbligatorio: `cjw_newsletter` (`cjwnewsletteruser.php:222,271`, `cjwnewslettercsvparser.php:33`), `ezfind/classes/ezfezpsolrquerybuilder.php:589`, `ezpostgresqlcluster/clustering/dfs/ezpostsgresqlbackend.php:1372`, `oceditorialstuff/classes/oceditorialstuffpost.php:40`, `openpa_bootstrapitalia/modules/manifest.json/manifest.php:46`
+- [ ] Fatale intermittente all'avvio del container: `openpa/classes/handlers/menu/tree.php:240` — `count()` su `null`. Il fetch `content/list` restituisce `null` quando nessuna classe del filtro viene risolta (su 7.4 il menu veniva salvato vuoto in silenzio); visto una volta su quattro riavvii
+- [ ] Deprecazioni a runtime (Task 3): `ocopendata/classes/environments/default.php:35` (`str_replace` su `null`, 285 volte in un giro), `ocopendata/lib/ocopendata/src/Opencontent/Opendata/QueryLanguage/Parser/ArrayValue.php:18` (`trim` su `null`), return type di `Opencontent\QueryLanguage\Parser\Fragment` e `FragmentCollection`, `ocopenapi/classes/OpenApi/SchemaFactory/ClassAttributePropertyFactories/DateFactoryProvider.php:27` (`explode` su `null`), proprietà statica del trait `SchemaBuilderToolsTrait::$languageList`, `Serializable` in `ServiceCategoryOperationFactory` e `ServiceCategoryEndpointFactory` (`openpa_bootstrapitalia`)
 - [ ] Lint esteso a saasopenpa: le estensioni legacy (ezsurvey, mugoobjectrelations, ngopengraph…) non sono nel CMS locale
 
 Gli `Unterminated comment` sui file `*.ini.append.php` sono falsi positivi: eZ li legge come testo e non li carica mai come PHP.
@@ -271,6 +283,11 @@ docker volume rm cmsphp8_pgdata cmsphp8_dfs cmsphp8_miniodata cmsphp8_solrdata  
 ```
 
 Lo stack `cms` deve essere spento mentre si copiano i volumi. Gli errori `CREATE TABLE … already exists` nei log vengono dallo step dello schema base, che riparte su un database già installato, e non dipendono da PHP.
+
+Altre cose da sapere:
+- **Cookie:** il CMS imposta `CookieSecure`, ma lo stack risponde su http; `compose-php8.yml` lo disattiva con `EZINI_site__Session__CookieSecure` e `EZINI_site__UserFormToken__CookieSecure`.
+- **Immagini:** MinIO risponde 404 anche su oggetti presenti nel volume `cmsphp8_miniodata`, quindi le varianti delle immagini non si generano. Probabilmente la copia con `cp -a` dei file di MinIO non basta; da verificare con `mc mirror` tra i due bucket.
+- **Controlli:** `php8-testenv/runtime-checks.php` gira fuori dal container (7.4 e 8.3), `php8-testenv/db-checks.php` dentro il container, dalla radice di eZ.
 
 ## Riferimenti
 
