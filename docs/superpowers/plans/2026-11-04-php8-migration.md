@@ -35,6 +35,7 @@
 
 | Data | Cosa | Commit |
 | --- | --- | --- |
+| 2026-12-29 | Task 2: workflow `php-compat` (lint con PHP 7.4 e 8.3 su tutti i file PHP fuori dai test; PHPStan livello 0 con regole PHP 8.2 e baseline di 233 errori) | `576637965a` |
 | 2026-11-12 | Task 1: deprecazioni a runtime del kernel. `${uniqid}` nel `{for}`, metadati DFS ricaricati dopo `delete`/`move` (bug anche su 7.4), `fputs(null)` in `ezscript`, `href` null in `eZURI::transformURI()`, `#[\AllowDynamicProperties]` su `eZPersistentObject` (50 classi del kernel con 146 campi non dichiarati, più le estensioni) e campi dichiarati in `eZSiteData`. Nell'ambiente di prova: 0 deprecazioni del kernel | `cc8111fc39`, `fe8906f175`, `5b93eaf7ba` |
 | 2026-11-04 | Messaggi dei nostri commit riscritti in inglese (albero identico) e push di `php8` su GitHub | — |
 | 2026-11-04 | Deprecazioni di firme e return type (27 return type con `#[\ReturnTypeWillChange]`, 15 firme), `count(false)` in ezoe | `1557b602fe` |
@@ -125,30 +126,35 @@ Ferma le regressioni: ogni PR deve passare il lint su 7.4 e 8.3, e PHPStan non d
 - Consumes: niente.
 - Produces: il job `php-compat` (lint con matrice `7.4`, `8.3`; PHPStan) che i task successivi usano come verifica.
 
-- [ ] **Step 1: `phpstan.neon.dist`**
+- [x] **Step 1: `phpstan.neon.dist`**
 
 `level: 0`, `phpVersion: 80200`, `paths: [kernel, lib]`, `excludePaths: [*/tests/*]`, `scanDirectories: [extension]`, `includes: [phpstan-baseline.neon]`.
 
-- [ ] **Step 2: Generare la baseline**
+- [x] **Step 2: Generare la baseline**
 
 Run: `vendor/bin/phpstan analyse -c phpstan.neon.dist --generate-baseline phpstan-baseline.neon`
 Expected: baseline scritta, circa 760 errori, soprattutto `class.notFound` di zetacomponents non installato. Poi `vendor/bin/phpstan analyse -c phpstan.neon.dist` deve dare `[OK] No errors`.
 
-- [ ] **Step 3: Workflow `.github/workflows/php-compat.yml`**
+- [x] **Step 3: Workflow `.github/workflows/php-compat.yml`**
 
 Gira su `pull_request` e `push` verso `master` e `php8`. Il job `lint` usa la matrice `php: ['7.4', '8.3']` con `shivammathur/setup-php@v2` e lancia `find kernel lib extension bin cronjobs update -name '*.php' -not -path '*/tests/*' -print0 | xargs -0 -n1 php -l`. Il job `phpstan` usa PHP 8.3 e installa PHPStan con `composer global require phpstan/phpstan:^2.1`, perché le dipendenze del kernel non si installano senza `opencontent/ezjscore`. Fallisce se il lint stampa `error` o PHPStan trova errori fuori baseline.
 
-- [ ] **Step 4: Verifica che il job rilevi una regressione**
+- [x] **Step 4: Verifica che il job rilevi una regressione**
 
 Su un branch temporaneo aggiungere `$x = "a"{0};` in un file di `lib/` e aprire una PR di prova.
 Expected: il job `lint (8.3)` fallisce e `lint (7.4)` passa. Poi chiudere la PR e cancellare il branch.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add .github/workflows/php-compat.yml phpstan.neon.dist phpstan-baseline.neon
 git commit -m "CI: lint on PHP 7.4/8.3 and PHPStan for PHP 8.2"
 ```
+
+**Esito (2026-12-29).** Fatto, con queste differenze rispetto ai passi:
+- PHPStan non mette in baseline gli errori "extends unknown class". Per questo PHPStan (fissato a `2.4.1`) e zetacomponents si installano da `.github/phpstan/composer.json`, e `phpstan.neon.dist` analizza anche `.github/phpstan/vendor/zetacomponents`. La baseline scende a 233 errori.
+- In locale: `composer install -d .github/phpstan`, poi `.github/phpstan/vendor/bin/phpstan analyse --memory-limit=2G`.
+- Lo Step 4 è stato fatto in locale invece che con una PR di prova: `"a"{0}` in due file di `lib/` fa fallire lo script di lint con 8.3, che elenca entrambi i file, e lo fa passare con 7.4. PHPStan trova una classe inesistente aggiunta apposta. Il primo giro reale del workflow è quello del push su `php8`.
 
 ## Task 3: Test d'uso del CMS su PHP 8.3
 
