@@ -1308,6 +1308,11 @@ You will need to change the class of the node by using the swap functionality.' 
     {
         if ( !isset( $this->DataMap[$this->Version] ) )
         {
+            // The constructor sets DataMap to false; PHP 8.1 deprecates appending to false
+            if ( !is_array( $this->DataMap ) )
+            {
+                $this->DataMap = array();
+            }
             $attributes = $this->fetchAttributes( false, true, $this->Version );
             foreach ( $attributes as $attribute )
             {
