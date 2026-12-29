@@ -25,3 +25,4 @@ extension/*
 !extension/ezformtoken
 !extension/ezjscore
 !extension/ezoe
+/.github/phpstan/vendor

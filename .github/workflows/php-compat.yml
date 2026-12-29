@@ -1,0 +1,57 @@
+name: php-compat
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+      - php8
+
+jobs:
+  lint:
+    name: lint (${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.4', '8.3']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: none
+
+      - name: php -l on every tracked PHP file
+        run: |
+          # Lint every file, then fail listing all the broken ones
+          git ls-files -z -- 'kernel/*.php' 'lib/*.php' 'extension/*.php' 'bin/*.php' 'cronjobs/*.php' 'update/*.php' \
+            | grep -zv '/tests/' \
+            | xargs -0 -n1 -P4 sh -c 'php -l "$0" >/dev/null 2>&1 || { php -l "$0" 2>&1; true; }' > lint-errors.txt
+          if [ -s lint-errors.txt ]; then
+            cat lint-errors.txt
+            exit 1
+          fi
+          echo "No syntax errors"
+
+  phpstan:
+    name: phpstan (PHP 8.2 rules)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer:v2
+
+      # The kernel dependencies need opencontent/ezjscore, so PHPStan and
+      # zetacomponents come from a separate composer.json
+      - name: Install PHPStan and zetacomponents
+        run: composer install -d .github/phpstan --no-interaction --no-progress
+
+      - name: PHPStan (errors outside phpstan-baseline.neon fail the job)
+        run: .github/phpstan/vendor/bin/phpstan analyse --memory-limit=2G --no-progress --error-format=github

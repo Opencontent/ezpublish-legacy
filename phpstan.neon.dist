@@ -1,0 +1,16 @@
+# Install the tools first: composer install -d .github/phpstan
+# Run: .github/phpstan/vendor/bin/phpstan analyse --memory-limit=2G
+includes:
+    - phpstan-baseline.neon
+
+parameters:
+    level: 0
+    phpVersion: 80200
+    paths:
+        - kernel
+        - lib
+    excludePaths:
+        - */tests/*
+    scanDirectories:
+        - extension
+        - .github/phpstan/vendor/zetacomponents
