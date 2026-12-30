@@ -143,7 +143,7 @@ class eZSimpleTagsOperator
                 $text = $element;
                 foreach ( $textPHPFunctions as $textPHPFunction )
                 {
-                    $text = $textPHPFunction( $text );
+                    $text = self::callTextFunction( $textPHPFunction, $text );
                 }
                 $textElements[] = $textPre . $text . $textPost;
             }
@@ -182,7 +182,7 @@ class eZSimpleTagsOperator
                         $text = implode( '', $tagElements );
                         foreach ( $phpFunctions as $phpFunction )
                         {
-                            $text = $phpFunction( $text );
+                            $text = self::callTextFunction( $phpFunction, $text );
                         }
                         $textElements[] = $text;
                         $textElements[] = $tagOptions['post'];
@@ -193,7 +193,7 @@ class eZSimpleTagsOperator
                     $text = $originalText;
                     foreach ( $textPHPFunctions as $textPHPFunction )
                     {
-                        $text = $textPHPFunction( $text );
+                        $text = self::callTextFunction( $textPHPFunction, $text );
                     }
                     $textElements[] = $textPre . $text . $textPost;
                 }
@@ -201,6 +201,19 @@ class eZSimpleTagsOperator
         }
 
         $operatorValue = implode( '', $textElements );
+    }
+
+    /*!
+     Calls a PHP function from the TagList settings on \a $text.
+     htmlspecialchars() gets the PHP 7.4 flags, so PHP 8.1+ does not encode single quotes.
+    */
+    private static function callTextFunction( $function, $text )
+    {
+        if ( $function === 'htmlspecialchars' )
+        {
+            return htmlspecialchars( $text, ENT_COMPAT | ENT_HTML401 );
+        }
+        return $function( $text );
     }
 
     /// \privatesection

@@ -61,5 +61,24 @@ check( 'persistent undeclared fields no deprecation', count( $deprecations ) ===
 $op = ( new ReflectionClass( 'eZTemplateStringOperator' ) )->newInstanceWithoutConstructor();
 check( 'wash xhtml keeps apostrophe', $op->wash( 'l\'acqua "pura" & <b>', null, 'xhtml' ) === 'l\'acqua &quot;pura&quot; &amp; &lt;b&gt;' );
 
+// 8. compiled templates: the code that |wash generates keeps the PHP 7.4 output too
+$in = 'l\'acqua "pura" & <b>'; $want = 'l\'acqua &quot;pura&quot; &amp; &lt;b&gt;';
+foreach ( array( 'xhtml', 'email' ) as $type )
+{
+    $params = array( array( array( eZTemplate::TYPE_VARIABLE, false, array( 'in' ) ) ), array( array( eZTemplate::TYPE_STRING, $type ) ) );
+    $tpl = eZTemplate::factory();
+    $nodes = $op->washTransformation( 'wash', false, $tpl, false, false, false, false, false, $params );
+    $code = $nodes[0][1];
+    $out = null;
+    eval( str_replace( array( '%output%', '%1%' ), array( '$out', '$in' ), $code ) );
+    check( "compiled wash $type keeps apostrophe", strpos( $out, "l'acqua &quot;pura&quot;" ) === 0 );
+}
+
+// 9. simpletags: the htmlspecialchars from template.ini keeps the PHP 7.4 output
+$st = new eZSimpleTagsOperator();
+$v = $in; $named = array( 'listname' => false );
+$st->modify( $tpl, 'simpletags', array(), '', '', $v, $named, false );
+check( 'simpletags keeps apostrophe', strpos( $v, "l'acqua &quot;pura&quot;" ) !== false );
+
 echo $fails ? "FAILED $fails\n" : "ALL PASS\n";
 exit( $fails ? 1 : 0 );
