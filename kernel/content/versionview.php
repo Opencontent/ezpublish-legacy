@@ -10,12 +10,12 @@ $http = eZHTTPTool::instance();
 $Offset = (int)$Params['Offset'];
 $ObjectID = (int)$ObjectID;
 $EditVersion = (int)$EditVersion;
-$LanguageCode = htmlspecialchars( $LanguageCode );
+$LanguageCode = htmlspecialchars( $LanguageCode, ENT_COMPAT | ENT_HTML401 );
 $viewParameters = array( 'offset' => $Offset );
 
 // Will be sent from the content/edit page and should be kept
 // incase the user decides to continue editing.
-$FromLanguage = htmlspecialchars( $Params['FromLanguage'] );
+$FromLanguage = htmlspecialchars( $Params['FromLanguage'], ENT_COMPAT | ENT_HTML401 );
 
 if ( $http->hasPostVariable( 'BackButton' )  )
 {
@@ -206,7 +206,7 @@ $node->setContentObject( $contentObject );
 
 if ( $Params['SiteAccess'] )
 {
-    $siteAccess = htmlspecialchars( $Params['SiteAccess'] );
+    $siteAccess = htmlspecialchars( $Params['SiteAccess'], ENT_COMPAT | ENT_HTML401 );
 }
 else
 {

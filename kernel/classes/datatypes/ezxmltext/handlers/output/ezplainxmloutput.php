@@ -12,7 +12,7 @@ class eZPlainXMLOutput extends eZXMLOutputHandler
 {
     function &outputText()
     {
-        $retText = "<pre>" . htmlspecialchars( $this->xmlData() ) . "</pre>";
+        $retText = "<pre>" . htmlspecialchars( $this->xmlData(), ENT_COMPAT | ENT_HTML401 ) . "</pre>";
         return $retText;
     }
 }

@@ -383,7 +383,7 @@ class eZTemplateStringOperator
         {
             case "xhtml":
             {
-                $operatorValue = htmlspecialchars( (string) $operatorValue );
+                $operatorValue = htmlspecialchars( (string) $operatorValue, ENT_COMPAT | ENT_HTML401 );
             } break;
 
             case "email":
@@ -394,7 +394,7 @@ class eZTemplateStringOperator
                 $operatorValue = str_replace(
                     array( '.', '@' ),
                     array( $dotText, $atText ),
-                    htmlspecialchars( (string) $operatorValue )
+                    htmlspecialchars( (string) $operatorValue, ENT_COMPAT | ENT_HTML401 )
                 );
             } break;
 

@@ -1595,13 +1595,13 @@ class eZDebug
                 $pre = ($bgclass != '' ? " class='$bgclass'" : '');
                 if ( $as_html )
                 {
-                    $label = htmlspecialchars( (string) $label );
+                    $label = htmlspecialchars( (string) $label, ENT_COMPAT | ENT_HTML401 );
 
                     $contents = '';
                     if ( extension_loaded( 'xdebug' ) && ( strncmp( self::XDEBUG_SIGNATURE, $debug['String'], strlen( self::XDEBUG_SIGNATURE ) ) === 0 ) )
                         $contents = substr( $debug['String'], strlen( self::XDEBUG_SIGNATURE ) );
                     else
-                        $contents = htmlspecialchars( (string) $debug['String'] );
+                        $contents = htmlspecialchars( (string) $debug['String'], ENT_COMPAT | ENT_HTML401 );
 
                     echo "<tr class='$style'><td class='debugheader'$identifierText><b><span>$name:</span> $label</b></td>
                                     <td class='debugheader' style=\"text-align:right;\">$time</td></tr>

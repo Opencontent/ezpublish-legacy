@@ -210,7 +210,7 @@ if ( $http->hasPostVariable( 'uploadButton' ) || $forcedUpload )
         echo '<html><head><title>HiddenUploadFrame</title><script type="text/javascript">';
         echo 'window.parent.document.getElementById("upload_in_progress").style.display = "none";';
         echo '</script></head><body><div style="position:absolute; top: 0px; left: 0px;background-color: white; width: 100%;">';
-        echo '<p style="margin: 0; padding: 3px; color: red">' . htmlspecialchars( $e->getMessage() ) . '</p>';
+        echo '<p style="margin: 0; padding: 3px; color: red">' . htmlspecialchars( $e->getMessage(), ENT_COMPAT | ENT_HTML401 ) . '</p>';
         echo '</div></body></html>';
     }
     catch ( RuntimeException $e )
@@ -219,7 +219,7 @@ if ( $http->hasPostVariable( 'uploadButton' ) || $forcedUpload )
         echo 'window.parent.document.getElementById("upload_in_progress").style.display = "none";';
         echo '</script></head><body><div style="position:absolute; top: 0px; left: 0px;background-color: white; width: 100%;">';
         foreach( $result['errors'] as $err )
-            echo '<p style="margin: 0; padding: 3px; color: red">' . htmlspecialchars( $err['description'] ) . '</p>';
+            echo '<p style="margin: 0; padding: 3px; color: red">' . htmlspecialchars( $err['description'], ENT_COMPAT | ENT_HTML401 ) . '</p>';
         echo '</div></body></html>';
     }
     eZDB::checkTransactionCounter();

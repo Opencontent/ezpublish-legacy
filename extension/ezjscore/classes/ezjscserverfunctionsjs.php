@@ -43,7 +43,7 @@ class ezjscServerFunctionsJs extends ezjscServerFunctions
     public static function time( $args )
     {
         if ( $args && isset( $args[0] ) )
-            return htmlspecialchars( $args[0] ) . '_' . time();
+            return htmlspecialchars( $args[0], ENT_COMPAT | ENT_HTML401 ) . '_' . time();
         return time();
     }
 
@@ -651,7 +651,7 @@ YUI( YUI3_config ).add('io-ez', function( Y )
             eZDebug::writeWarning( "Could not find: $file", __METHOD__ );
             return false;
         }
-        return $wwwDir . htmlspecialchars( $match['path'] );
+        return $wwwDir . htmlspecialchars( $match['path'], ENT_COMPAT | ENT_HTML401 );
     }
 }
 

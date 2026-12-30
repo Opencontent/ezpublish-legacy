@@ -1,5 +1,5 @@
 <?php
-// Task 1 regression checks. Run from the kernel root.
+// Task 1 and Task 4 regression checks. Run from the kernel root.
 error_reporting( -1 );
 $fails = 0; $deprecations = array();
 set_error_handler( function ( $no, $msg, $file, $line ) use ( &$deprecations ) {
@@ -56,6 +56,10 @@ $deprecations = array();
 $bf = new eZBinaryFile( array( 'contentobject_attribute_id' => 1, 'version' => 2, 'download_count' => 3 ) );
 check( 'persistent undeclared fields readable', $bf->attribute( 'version' ) === 2 && $bf->attribute( 'download_count' ) === 3 );
 check( 'persistent undeclared fields no deprecation', count( $deprecations ) === 0 );
+
+// 7. htmlspecialchars keeps the PHP 7.4 output (D1): apostrophes are not encoded
+$op = ( new ReflectionClass( 'eZTemplateStringOperator' ) )->newInstanceWithoutConstructor();
+check( 'wash xhtml keeps apostrophe', $op->wash( 'l\'acqua "pura" & <b>', null, 'xhtml' ) === 'l\'acqua &quot;pura&quot; &amp; &lt;b&gt;' );
 
 echo $fails ? "FAILED $fails\n" : "ALL PASS\n";
 exit( $fails ? 1 : 0 );

@@ -208,7 +208,7 @@ class eZTemplateImageOperator
                  count( $textcol ) < 3 )
                 $textcol = array( 0, 0, 0 );
 
-            $alternativeText = htmlspecialchars( (string) $inputValue );
+            $alternativeText = htmlspecialchars( (string) $inputValue, ENT_COMPAT | ENT_HTML401 );
             if ( is_string( $usecache ) )
                 $md5Text = $usecache;
             else

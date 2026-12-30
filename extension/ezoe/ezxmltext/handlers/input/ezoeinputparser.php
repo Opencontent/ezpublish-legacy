@@ -262,7 +262,7 @@ class eZOEInputParser extends eZXMLInputParser
                     if ( isset( $this->Namespaces[$prefix] ) )
                     {
                         $URI = $this->Namespaces[$prefix];
-                        $element->setAttributeNS( $URI, $qualifiedName, htmlspecialchars_decode( $value ) );
+                        $element->setAttributeNS( $URI, $qualifiedName, htmlspecialchars_decode( $value, ENT_COMPAT | ENT_HTML401 ) );
                     }
                     else
                     {
@@ -271,7 +271,7 @@ class eZOEInputParser extends eZXMLInputParser
                 }
                 else
                 {
-                    $element->setAttribute( $qualifiedName, htmlspecialchars_decode( $value ) );
+                    $element->setAttribute( $qualifiedName, htmlspecialchars_decode( $value, ENT_COMPAT | ENT_HTML401 ) );
                 }
             }
         }

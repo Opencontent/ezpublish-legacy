@@ -976,7 +976,7 @@ CODEPIECE;
         }
 
         $operatorValue = $sys->wwwDir() . '/' . $filePath;
-        $operatorValue = htmlspecialchars( $operatorValue );
+        $operatorValue = htmlspecialchars( $operatorValue, ENT_COMPAT | ENT_HTML401 );
 
         return $operatorValue;
     }
@@ -1009,7 +1009,7 @@ CODEPIECE;
         }
 
         $operatorValue = $skipSlash ? $imgPath : $sys->wwwDir() . '/' . $imgPath;
-        $operatorValue = htmlspecialchars( $operatorValue );
+        $operatorValue = htmlspecialchars( $operatorValue, ENT_COMPAT | ENT_HTML401 );
 
         return $operatorValue;
     }
