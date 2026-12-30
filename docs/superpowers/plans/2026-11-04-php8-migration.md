@@ -27,7 +27,7 @@
 2. **CLI con debug attivo:** uno script in `bin/php/` con `--debug` su PHP 8.3 non deve emettere deprecazioni per `fputs(null)` quando il report di debug è vuoto (Task 1).
 3. **Template con `{for}` compilati:** con `TemplateCompile=enabled` i template compilati non devono contenere `${...}` (Task 1).
 4. **Sessioni su DB:** con `Handler=ezpSessionHandlerDB` login e logout devono funzionare su 8.3. La correzione c'è (`31b11a6cd1`), ma il test d'uso va fatto (Task 3).
-5. **Output HTML con apici singoli:** da PHP 8.1 `htmlspecialchars` converte anche `'`. Contenuti con apostrofi in attributi, RSS ed export XML vanno controllati (Task 4, dopo la decisione D1).
+5. **Output HTML con apici singoli:** da PHP 8.1 `htmlspecialchars` converte anche `'`. Con D1 = comportamento 7.4 il kernel passa `ENT_COMPAT | ENT_HTML401` ovunque, anche nel codice generato per i template compilati (Task 4). Restano da controllare le estensioni non incluse nel kernel.
 
 ---
 
@@ -35,6 +35,7 @@
 
 | Data | Cosa | Commit |
 | --- | --- | --- |
+| 2026-12-30 | Task 4 (D1 = comportamento 7.4): flag `ENT_COMPAT \| ENT_HTML401` espliciti nelle 42 chiamate segnalate da PHPCompatibility, nel codice che `\|wash` genera per i template compilati e nelle funzioni di `simpletags`. Nell'ambiente di prova un titolo con `l'acqua "pura"` esce come su 7.4 (`l'acqua &quot;pura&quot;`) | `1ce4a11881`, `b6174274e5` |
 | 2026-12-29 | Task 3: test d'uso su PHP 8.3 (login e logout, 18 nodi di 17 classi, modifica e pubblicazione di una notizia con testo ricco, ricerca, API, cron, sessioni su DB). Corretti due errori del kernel: sessioni su DB che non partivano mai (`read()` restituiva `false`, rotto anche su 7.4; il login andava in ricorsione infinita) e `eZContentClass::dataMap()` | `cdac240b57`, `a64e2c44fd` |
 | 2026-12-29 | Task 2: workflow `php-compat` (lint con PHP 7.4 e 8.3 su tutti i file PHP fuori dai test; PHPStan livello 0 con regole PHP 8.2 e baseline di 233 errori) | `576637965a` |
 | 2026-11-12 | Task 1: deprecazioni a runtime del kernel. `${uniqid}` nel `{for}`, metadati DFS ricaricati dopo `delete`/`move` (bug anche su 7.4), `fputs(null)` in `ezscript`, `href` null in `eZURI::transformURI()`, `#[\AllowDynamicProperties]` su `eZPersistentObject` (50 classi del kernel con 146 campi non dichiarati, più le estensioni) e campi dichiarati in `eZSiteData`. Nell'ambiente di prova: 0 deprecazioni del kernel | `cc8111fc39`, `fe8906f175`, `5b93eaf7ba` |
@@ -207,20 +208,26 @@ Da PHP 8.1 il default è `ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401`. Su 7.4 era
 - Consumes: decisione D1.
 - Produces: output identico su 7.4 e 8.3.
 
-- [ ] **Step 1: Applicare il flag deciso a tutte le chiamate elencate**
+- [x] **Step 1: Applicare il flag deciso a tutte le chiamate elencate**
 
 Se D1 = "comportamento 7.4": `ENT_COMPAT | ENT_HTML401` come secondo argomento. Se D1 = "comportamento 8.1": `ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401`. Lo stesso vale per `htmlspecialchars_decode`, `html_entity_decode` e `get_html_translation_table`.
 
-- [ ] **Step 2: Verifica**
+- [x] **Step 2: Verifica**
 
 Run: il comando `phpcs` sopra.
 Expected: `0 errors`. Poi Task 3, Step 2, punti 2 e 3, con un titolo che contiene `l'acqua "pura"`: il titolo nella pagina e nel feed RSS deve apparire identico su 7.4 e 8.3.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git commit -am "Fix: explicit htmlspecialchars flags, same output on PHP 7.4 and 8"
 ```
+
+**Esito (2026-12-30).** D1 = comportamento 7.4. Fatto, con queste differenze rispetto ai passi:
+
+- Le 42 chiamate non bastavano. La pagina su 8.3 mostrava ancora `l&#039;acqua`: il codice PHP che `|wash` genera per i template compilati (`eztemplatestringoperator.php`, tipi `xhtml` ed `email`) e le funzioni di `TagList` che `simpletags` chiama per nome usavano ancora il default di 8.1. Phpcs non vede nessuno dei due casi perché la chiamata è dentro una stringa. Corretti in `b6174274e5`, con test in `runtime-checks.php` (punti 7–9) che falliscono su 8.3 prima della correzione e passano su 7.4 e 8.3 dopo.
+- Il confronto con 7.4 è fatto sull'output atteso, non su un secondo ambiente: su 7.4 il default è `ENT_COMPAT | ENT_HTML401`, lo stesso flag che ora passiamo esplicitamente.
+- Feed RSS non provato nell'ambiente di prova: non ci sono esportazioni RSS del kernel (`ezrss_export` vuota) e `ocrss` non ha handler configurati. Il titolo degli item di `ocrss` usa già `ENT_NOQUOTES`; le chiamate del kernel in `ezrssexport.php` sono fra le 42 corrette.
 
 ## Task 5: Pubblicazione del branch
 
@@ -245,6 +252,7 @@ Ognuna di queste aree ha bisogno di un piano suo, nel repo che la contiene.
 - [ ] Parametro opzionale prima di uno obbligatorio: `cjw_newsletter` (`cjwnewsletteruser.php:222,271`, `cjwnewslettercsvparser.php:33`), `ezfind/classes/ezfezpsolrquerybuilder.php:589`, `ezpostgresqlcluster/clustering/dfs/ezpostsgresqlbackend.php:1372`, `oceditorialstuff/classes/oceditorialstuffpost.php:40`, `openpa_bootstrapitalia/modules/manifest.json/manifest.php:46`
 - [ ] Fatale intermittente all'avvio del container: `openpa/classes/handlers/menu/tree.php:240` — `count()` su `null`. Il fetch `content/list` restituisce `null` quando nessuna classe del filtro viene risolta (su 7.4 il menu veniva salvato vuoto in silenzio); visto una volta su quattro riavvii
 - [ ] Deprecazioni a runtime (Task 3): `ocopendata/classes/environments/default.php:35` (`str_replace` su `null`, 285 volte in un giro), `ocopendata/lib/ocopendata/src/Opencontent/Opendata/QueryLanguage/Parser/ArrayValue.php:18` (`trim` su `null`), return type di `Opencontent\QueryLanguage\Parser\Fragment` e `FragmentCollection`, `ocopenapi/classes/OpenApi/SchemaFactory/ClassAttributePropertyFactories/DateFactoryProvider.php:27` (`explode` su `null`), proprietà statica del trait `SchemaBuilderToolsTrait::$languageList`, `Serializable` in `ServiceCategoryOperationFactory` e `ServiceCategoryEndpointFactory` (`openpa_bootstrapitalia`)
+- [ ] `htmlspecialchars` senza flag nelle estensioni (stesso problema del Task 4): per esempio `ocrss/classes/rsshandlers/base.php:236-238` (immagini nella descrizione degli item). Elenco completo con il comando phpcs del Task 4 lanciato sulle estensioni del CMS
 - [ ] Lint esteso a saasopenpa: le estensioni legacy (ezsurvey, mugoobjectrelations, ngopengraph…) non sono nel CMS locale
 
 Gli `Unterminated comment` sui file `*.ini.append.php` sono falsi positivi: eZ li legge come testo e non li carica mai come PHP.
@@ -260,7 +268,7 @@ Gli `Unterminated comment` sui file `*.ini.append.php` sono falsi positivi: eZ l
 
 | # | Decisione | Opzioni | Note |
 | --- | --- | --- | --- |
-| D1 | Flag di default di `htmlspecialchars` | Tenere il comportamento 7.4 (`ENT_COMPAT`) / adottare quello 8.1 (`ENT_QUOTES`) | Blocca il Task 4. Il secondo escapa anche `'`, più sicuro, ma cambia l'output |
+| D1 | Flag di default di `htmlspecialchars` | **Deciso il 2026-12-30: comportamento 7.4** (`ENT_COMPAT`). Il passaggio a `ENT_QUOTES` sarà una modifica separata, da far approvare al CTO | Il secondo converte anche `'`, più sicuro, ma cambia l'output per tutti gli enti |
 | D2 | Permesso obbligatorio su `ezjscnode` (Mugo #224) | Tenerlo fuori / reintrodurlo con la policy `ezjscore/call` per gli anonimi | Annullato in `f6349d0e6e`. Chiude chiamate AJAX anonime ai sottoalberi |
 | D3 | Formato del log di `ezdebug` (Mugo #219: etichetta e messaggio sulla stessa riga) | Tenere / tornare al formato su due righe | Già nel branch. Va controllato se qualcuno analizza i log in automatico |
 | D4 | PHPUnit | Restare a 4.8.36 / passare alla 10 come Netgen e aggiornare i test | 4.8 non gira su PHP 8 |
